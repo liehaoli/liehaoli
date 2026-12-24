@@ -12,4 +12,4 @@ Beyond research, I write on my personal blog about ideas and reflections on AI, 
 
 🎓 **Google Scholar:** [Liehao Li](https://scholar.google.com/citations?user=Gg09s0AAAAAJ&hl=en)
 
-Thanks for visiting! Feel free to explore my projects below.
+Thanks for visiting! Feel free to explore the projects I've worked on below.
