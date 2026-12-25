@@ -1,0 +1,120 @@
+name: Update merged PRs
+
+on:
+  schedule:
+    - cron: "23 0 * * *"  # 08:23 in Beijing
+  push:
+    branches: [main]
+    paths: [".github/workflows/merged-prs.yml"]
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Show the section in the run summary without editing README.md"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-merged-prs
+
+jobs:
+  update:
+    if: github.repository == 'liehaoli/liehaoli' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refresh public contributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ inputs.preview }}
+        shell: python
+        run: |
+          import base64, html, json, os, re
+          from datetime import datetime
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          from zoneinfo import ZoneInfo
+
+          profile = os.environ["GITHUB_REPOSITORY"]
+          owner = profile.split("/")[0]
+          query = f"is:pr is:merged is:public author:{owner} -user:{owner}"
+          limit = 5
+          start = "<!-- merged-prs:start -->"
+          end = "<!-- merged-prs:end -->"
+          anchor = "## Find me around the web"
+          path = f"repos/{profile}/contents/README.md"
+
+          def api(route, data=None):
+              headers = {"Accept": "application/vnd.github+json", "User-Agent": "merged-prs-profile"}
+              # Public searches never receive the profile's write token.
+              if route == path:
+                  headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              payload = json.dumps(data).encode() if data is not None else None
+              req = Request("https://api.github.com/" + route, headers=headers,
+                            data=payload, method="PUT" if payload else "GET")
+              with urlopen(req, timeout=25) as response:
+                  return json.load(response)
+
+          def recent():
+              rows = {}
+              for page in range(1, 11):
+                  params = dict(q=query, sort="updated", order="desc", per_page=100, page=page)
+                  result = api("search/issues?" + urlencode(params))
+                  if result["incomplete_results"]:
+                      raise RuntimeError("Incomplete search. Keeping the current README.")
+                  for item in result["items"]:
+                      # Updated time bounds the merge time, even if an old PR got a new comment.
+                      top = sorted(rows.values(), reverse=True)[:limit]
+                      if len(top) == limit and item["updated_at"] < top[-1][0]:
+                          return top
+                      url = item["html_url"]
+                      match = re.fullmatch(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)", url)
+                      if not match or item["user"]["login"].lower() != owner.lower():
+                          continue
+                      repo, number = match.groups()
+                      if repo.split("/")[0].lower() == owner.lower():
+                          continue
+                      pr = item["pull_request"]
+                      if "merged_at" not in pr:
+                          pr = api(f"repos/{repo}/pulls/{number}")
+                      if pr["merged_at"]:
+                          rows[url] = (pr["merged_at"], repo, number, item["title"], url)
+                  if page * 100 >= result["total_count"]:
+                      return sorted(rows.values(), reverse=True)[:limit]
+              raise RuntimeError("Search limit reached. Keeping the current README.")
+
+          rows = recent()
+          if not rows:
+              raise RuntimeError("No merged PRs found. Keeping the current README.")
+          lines = [start, "## Open source contributions", "",
+                   "| Project | Pull request | Merged |", "| --- | --- | --- |"]
+          for merged, repo, number, title, url in rows:
+              day = datetime.fromisoformat(merged.replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Shanghai")).date()
+              title = html.escape(" ".join(title.split()), quote=False)
+              title = re.sub(r"([\\|`*_~\[\]!$])", r"\\\1", title)
+              lines.append(f"| [{repo}](https://github.com/{repo}) | [#{number}]({url}) {title} | {day} |")
+          search = "https://github.com/search?" + urlencode(dict(q=query, type="pullrequests"))
+          lines.extend(["", f"[View all merged pull requests →]({search})", end])
+          section = "\n".join(lines)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print(section, file=summary)
+
+          file = api(path)
+          old = base64.b64decode(file["content"]).decode("utf-8")
+          if start not in old and end not in old and old.count(anchor) == 1:
+              new = old.replace(anchor, section + "\n\n" + anchor, 1)
+          elif old.count(start) == old.count(end) == 1 and old.index(start) < old.index(end):
+              new = old[:old.index(start)] + section + old[old.index(end) + len(end):]
+          else:
+              raise RuntimeError("Check README section markers. No changes made.")
+          if new == old:
+              print("Already up to date.")
+          elif os.getenv("PREVIEW") == "true":
+              print("Preview only.")
+          else:
+              api(path, {"message": "docs: refresh merged pull requests", "sha": file["sha"],
+                         "branch": "main", "content": base64.b64encode(new.encode()).decode()})
