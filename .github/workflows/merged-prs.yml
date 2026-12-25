@@ -98,7 +98,10 @@ jobs:
               title = re.sub(r"([\\|`*_~\[\]!$])", r"\\\1", title)
               lines.append(f"| [{repo}](https://github.com/{repo}) | [#{number}]({url}) {title} | {day} |")
           search = "https://github.com/search?" + urlencode(dict(q=query, type="pullrequests"))
-          lines.extend(["", f"[View all merged pull requests →]({search})", end])
+          # Record one successful check per month, even when the PR list is unchanged.
+          month = datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m")
+          lines.extend(["", f"[View all merged pull requests →]({search})",
+                        f"<!-- Contributions verified: {month} -->", end])
           section = "\n".join(lines)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               print(section, file=summary)
