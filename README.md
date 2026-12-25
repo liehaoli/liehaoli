@@ -15,6 +15,7 @@ Beyond research, I write on my personal blog about ideas and reflections on AI, 
 | [AutomatosAI/automatos-ai](https://github.com/AutomatosAI/automatos-ai) | [#1052](https://github.com/AutomatosAI/automatos-ai/pull/1052) test(chatbot): cover fresh-start detection and latest user text extraction | 2026-10-09 |
 
 [View all merged pull requests →](https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aliehaoli+-user%3Aliehaoli&type=pullrequests)
+<!-- Contributions verified: 2026-12 -->
 <!-- merged-prs:end -->
 
 ## Find me around the web
