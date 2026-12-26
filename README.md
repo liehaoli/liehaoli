@@ -9,12 +9,13 @@ Beyond research, I write on my personal blog about ideas and reflections on AI, 
 <!-- merged-prs:start -->
 ## Open source contributions
 
-| Project | Pull request | Merged |
-| --- | --- | --- |
-| [stablyai/orca](https://github.com/stablyai/orca) | [#81886](https://github.com/stablyai/orca/pull/81886) fix(bots): point bots and the CLI to --environment for remote repo list and worktree ps | 2026-12-25 |
-| [AutomatosAI/automatos-ai](https://github.com/AutomatosAI/automatos-ai) | [#1052](https://github.com/AutomatosAI/automatos-ai/pull/1052) test(chatbot): cover fresh-start detection and latest user text extraction | 2026-10-09 |
+| Project | Pull request | Role | Merged |
+| --- | --- | --- | --- |
+| [stablyai/orca](https://github.com/stablyai/orca) | [#84290](https://github.com/stablyai/orca/pull/84290) fix(native-chat): count a match in a reply's quote once in Find | [Co-author](https://github.com/stablyai/orca/commit/413b263a5f4f0e453c88a27fcae2396fb35ff9ff) | 2026-12-26 |
+| [stablyai/orca](https://github.com/stablyai/orca) | [#81886](https://github.com/stablyai/orca/pull/81886) fix(bots): point bots and the CLI to --environment for remote repo list and worktree ps | Author | 2026-12-25 |
+| [AutomatosAI/automatos-ai](https://github.com/AutomatosAI/automatos-ai) | [#1052](https://github.com/AutomatosAI/automatos-ai/pull/1052) test(chatbot): cover fresh-start detection and latest user text extraction | Author | 2026-10-09 |
 
-[View all merged pull requests →](https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aliehaoli+-user%3Aliehaoli&type=pullrequests)
+[View all merged pull requests I authored →](https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aliehaoli+-user%3Aliehaoli&type=pullrequests)
 <!-- Contributions verified: 2026-12 -->
 <!-- merged-prs:end -->
 
