@@ -1,4 +1,4 @@
-name: Update merged PRs
+name: Update open source contributions
 
 on:
   schedule:
@@ -32,6 +32,7 @@ jobs:
         shell: python
         run: |
           import base64, html, json, os, re
+          from collections import namedtuple
           from datetime import datetime
           from urllib.parse import urlencode
           from urllib.request import Request, urlopen
@@ -45,62 +46,121 @@ jobs:
           end = "<!-- merged-prs:end -->"
           anchor = "## Find me around the web"
           path = f"repos/{profile}/contents/README.md"
+          Contribution = namedtuple("Contribution", "merged repo number title url credit", defaults=[None])
 
-          def api(route, data=None):
+          def api(route, data=None, *, method="GET"):
               headers = {"Accept": "application/vnd.github+json", "User-Agent": "merged-prs-profile"}
               # Public searches never receive the profile's write token.
-              if route == path:
+              if route in (path, "graphql"):
                   headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
               if data is not None:
                   headers["Content-Type"] = "application/json"
               payload = json.dumps(data).encode() if data is not None else None
               req = Request("https://api.github.com/" + route, headers=headers,
-                            data=payload, method="PUT" if payload else "GET")
+                            data=payload, method=method)
               with urlopen(req, timeout=25) as response:
                   return json.load(response)
 
-          def recent():
-              rows = {}
+          def search(kind, text, sort):
               for page in range(1, 11):
-                  params = dict(q=query, sort="updated", order="desc", per_page=100, page=page)
-                  result = api("search/issues?" + urlencode(params))
+                  params = dict(q=text, sort=sort, order="desc", per_page=100, page=page)
+                  result = api(f"search/{kind}?" + urlencode(params))
                   if result["incomplete_results"]:
                       raise RuntimeError("Incomplete search. Keeping the current README.")
-                  for item in result["items"]:
-                      # Updated time bounds the merge time, even if an old PR got a new comment.
-                      top = sorted(rows.values(), reverse=True)[:limit]
-                      if len(top) == limit and item["updated_at"] < top[-1][0]:
-                          return top
-                      url = item["html_url"]
-                      match = re.fullmatch(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)", url)
-                      if not match or item["user"]["login"].lower() != owner.lower():
-                          continue
-                      repo, number = match.groups()
-                      if repo.split("/")[0].lower() == owner.lower():
-                          continue
-                      pr = item["pull_request"]
-                      if "merged_at" not in pr:
-                          pr = api(f"repos/{repo}/pulls/{number}")
-                      if pr["merged_at"]:
-                          rows[url] = (pr["merged_at"], repo, number, item["title"], url)
+                  yield from result["items"]
                   if page * 100 >= result["total_count"]:
-                      return sorted(rows.values(), reverse=True)[:limit]
+                      return
               raise RuntimeError("Search limit reached. Keeping the current README.")
+
+          def candidates():
+              # Search text only finds candidates. GitHub resolves the actual trailer identities.
+              name = api(f"users/{owner}").get("name")
+              seen = set()
+              for term in dict.fromkeys([owner, name]):
+                  if not term:
+                      continue
+                  text = f'"Co-authored-by" "{term}" is:public -user:{owner}'
+                  for item in search("commits", text, "committer-date"):
+                      repo = item["repository"]["full_name"]
+                      sha = item["sha"]
+                      if repo.split("/")[0].lower() == owner.lower() or (repo, sha) in seen:
+                          continue
+                      seen.add((repo, sha))
+                      yield repo, sha
+
+          def coauthored(repo, sha):
+              org, project = repo.split("/")
+              result = api("graphql", {
+                  "variables": {"org": org, "project": project, "sha": sha},
+                  "query": """
+                  query($org: String!, $project: String!, $sha: GitObjectID!) {
+                    repository(owner: $org, name: $project) {
+                      visibility
+                      object(oid: $sha) {
+                        ... on Commit {
+                          url
+                          authors(first: 100) { nodes { user { login } } }
+                          associatedPullRequests(first: 100) {
+                            nodes { url number title mergedAt }
+                          }
+                        }
+                      }
+                    }
+                  }"""
+              }, method="POST")
+              if result.get("errors"):
+                  raise RuntimeError("Could not verify co-authors. Keeping the current README.")
+              source = result["data"]["repository"]
+              if source["visibility"] != "PUBLIC":
+                  return
+              commit = source["object"]
+              # The first author is the Git author, followed by the co-authors.
+              credits = commit["authors"]["nodes"][1:]
+              if not any(a["user"] and a["user"]["login"].lower() == owner.lower() for a in credits):
+                  return
+              for pr in commit["associatedPullRequests"]["nodes"]:
+                  if pr["mergedAt"] and pr["url"] == f"https://github.com/{repo}/pull/{pr['number']}":
+                      yield Contribution(pr["mergedAt"], repo, pr["number"], pr["title"], pr["url"], commit["url"])
+
+          def recent():
+              rows = {}
+              for item in search("issues", query, "updated"):
+                  # Updated time bounds the merge time, even if an old PR got a new comment.
+                  top = sorted(rows.values(), reverse=True)[:limit]
+                  if len(top) == limit and item["updated_at"] < top[-1].merged:
+                      break
+                  url = item["html_url"]
+                  match = re.fullmatch(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)", url)
+                  if not match or item["user"]["login"].lower() != owner.lower():
+                      continue
+                  repo, number = match.groups()
+                  if repo.split("/")[0].lower() == owner.lower():
+                      continue
+                  pr = item["pull_request"]
+                  if "merged_at" not in pr:
+                      pr = api(f"repos/{repo}/pulls/{number}")
+                  if pr["merged_at"]:
+                      rows[url] = Contribution(pr["merged_at"], repo, int(number), item["title"], url)
+              for repo, sha in candidates():
+                  for row in coauthored(repo, sha):
+                      rows.setdefault(row.url, row)
+              return sorted(rows.values(), reverse=True)[:limit]
 
           rows = recent()
           if not rows:
               raise RuntimeError("No merged PRs found. Keeping the current README.")
           lines = [start, "## Open source contributions", "",
-                   "| Project | Pull request | Merged |", "| --- | --- | --- |"]
-          for merged, repo, number, title, url in rows:
+                   "| Project | Pull request | Role | Merged |", "| --- | --- | --- | --- |"]
+          for merged, repo, number, title, url, credit in rows:
               day = datetime.fromisoformat(merged.replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Shanghai")).date()
               title = html.escape(" ".join(title.split()), quote=False)
               title = re.sub(r"([\\|`*_~\[\]!$])", r"\\\1", title)
-              lines.append(f"| [{repo}](https://github.com/{repo}) | [#{number}]({url}) {title} | {day} |")
-          search = "https://github.com/search?" + urlencode(dict(q=query, type="pullrequests"))
+              role = f"[Co-author]({credit})" if credit else "Author"
+              lines.append(f"| [{repo}](https://github.com/{repo}) | [#{number}]({url}) {title} | {role} | {day} |")
+          search_url = "https://github.com/search?" + urlencode(dict(q=query, type="pullrequests"))
           # Record one successful check per month, even when the PR list is unchanged.
           month = datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m")
-          lines.extend(["", f"[View all merged pull requests →]({search})",
+          lines.extend(["", f"[View all merged pull requests I authored →]({search_url})",
                         f"<!-- Contributions verified: {month} -->", end])
           section = "\n".join(lines)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
@@ -119,5 +179,5 @@ jobs:
           elif os.getenv("PREVIEW") == "true":
               print("Preview only.")
           else:
-              api(path, {"message": "docs: refresh merged pull requests", "sha": file["sha"],
-                         "branch": "main", "content": base64.b64encode(new.encode()).decode()})
+              api(path, {"message": "docs: refresh open source contributions", "sha": file["sha"],
+                         "branch": "main", "content": base64.b64encode(new.encode()).decode()}, method="PUT")
