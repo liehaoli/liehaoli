@@ -101,7 +101,7 @@ jobs:
                           url
                           authors(first: 100) { nodes { user { login } } }
                           associatedPullRequests(first: 100) {
-                            nodes { url number title mergedAt }
+                            nodes { url number title mergedAt mergeCommit { oid } }
                           }
                         }
                       }
@@ -120,7 +120,8 @@ jobs:
                   return
               for pr in commit["associatedPullRequests"]["nodes"]:
                   if pr["mergedAt"] and pr["url"] == f"https://github.com/{repo}/pull/{pr['number']}":
-                      yield Contribution(pr["mergedAt"], repo, pr["number"], pr["title"], pr["url"], commit["url"])
+                      row = Contribution(pr["mergedAt"], repo, pr["number"], pr["title"], pr["url"], commit["url"])
+                      yield row, (pr["mergeCommit"] or {}).get("oid") == sha
 
           def recent():
               rows = {}
@@ -141,9 +142,15 @@ jobs:
                       pr = api(f"repos/{repo}/pulls/{number}")
                   if pr["merged_at"]:
                       rows[url] = Contribution(pr["merged_at"], repo, int(number), item["title"], url)
+              # A downstream sync can carry the same commit. Prefer its own merge PR, then the earliest merge.
+              by_sha = {}
               for repo, sha in candidates():
-                  for row in coauthored(repo, sha):
-                      rows.setdefault(row.url, row)
+                  for row, is_merge in coauthored(repo, sha):
+                      rank = (not is_merge, row.merged, row.url)
+                      if sha not in by_sha or rank < by_sha[sha][0]:
+                          by_sha[sha] = rank, row
+              for _, row in by_sha.values():
+                  rows.setdefault(row.url, row)
               return sorted(rows.values(), reverse=True)[:limit]
 
           rows = recent()
