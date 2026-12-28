@@ -157,7 +157,7 @@ jobs:
           if not rows:
               raise RuntimeError("No merged PRs found. Keeping the current README.")
           lines = [start, "## Open source contributions", "",
-                   "As AI makes it easier to open pull requests, I welcome its help while taking the time to understand each problem, make my own decisions, and check my work.", "",
+                   "I keep people at the heart of my open source work.", "",
                    "| Project | Pull request | Role | Merged |", "| --- | --- | --- | --- |"]
           for merged, repo, number, title, url, credit in rows:
               day = datetime.fromisoformat(merged.replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Shanghai")).date()
