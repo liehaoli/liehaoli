@@ -13,11 +13,11 @@ As AI makes it easier to open pull requests, I welcome its help while taking the
 
 | Project | Pull request | Role | Merged |
 | --- | --- | --- | --- |
+| [arcade-agent/arcade-agent](https://github.com/arcade-agent/arcade-agent) | [#221](https://github.com/arcade-agent/arcade-agent/pull/221) feat(smells): detect delegation, size outliers, fragmentation and unstable dependencies | Author | 2026-12-28 |
+| [Dolibarr/dolibarr](https://github.com/Dolibarr/dolibarr) | [#44900](https://github.com/Dolibarr/dolibarr/pull/44900) CLOSE #44747 Include subcategories in product searches on request | Author | 2026-12-28 |
 | [arcade-agent/arcade-agent](https://github.com/arcade-agent/arcade-agent) | [#220](https://github.com/arcade-agent/arcade-agent/pull/220) feat(smells): detect logical coupling from opt-in Git history | Author | 2026-12-27 |
 | [arcade-agent/arcade-agent](https://github.com/arcade-agent/arcade-agent) | [#219](https://github.com/arcade-agent/arcade-agent/pull/219) feat(metrics): report a2a distance and benchmark recovery with MoJoFM | Author | 2026-12-27 |
 | [arcade-agent/arcade-agent](https://github.com/arcade-agent/arcade-agent) | [#218](https://github.com/arcade-agent/arcade-agent/pull/218) feat(guard): report per-rule spec drift with entity evidence | Author | 2026-12-27 |
-| [stablyai/orca](https://github.com/stablyai/orca) | [#84290](https://github.com/stablyai/orca/pull/84290) fix(native-chat): count a match in a reply's quote once in Find | [Co-author](https://github.com/stablyai/orca/commit/413b263a5f4f0e453c88a27fcae2396fb35ff9ff) | 2026-12-26 |
-| [stablyai/orca](https://github.com/stablyai/orca) | [#81886](https://github.com/stablyai/orca/pull/81886) fix(bots): point bots and the CLI to --environment for remote repo list and worktree ps | Author | 2026-12-25 |
 
 [View all merged pull requests I authored →](https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aliehaoli+-user%3Aliehaoli&type=pullrequests)
 <!-- Contributions verified: 2026-12 -->
