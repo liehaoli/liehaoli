@@ -41,7 +41,7 @@ jobs:
           profile = os.environ["GITHUB_REPOSITORY"]
           owner = profile.split("/")[0]
           query = f"is:pr is:merged is:public author:{owner} -user:{owner}"
-          limit = 5
+          limit = 3
           start = "<!-- merged-prs:start -->"
           end = "<!-- merged-prs:end -->"
           anchor = "## Find me around the web"
