@@ -9,7 +9,7 @@ Beyond research, I write on my personal blog about ideas and reflections on AI, 
 <!-- merged-prs:start -->
 ## Open source contributions
 
-As AI makes it easier to open pull requests, I welcome its help while taking the time to understand each problem, make my own decisions, and check my work.
+I keep people at the heart of my open source work.
 
 | Project | Pull request | Role | Merged |
 | --- | --- | --- | --- |
