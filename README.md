@@ -13,12 +13,12 @@ The easier AI makes it to contribute to open source, the more human judgment mat
 
 | Project | Pull request | Role | Merged |
 | --- | --- | --- | --- |
-| [arcade-agent/arcade-agent](https://github.com/arcade-agent/arcade-agent) | [#221](https://github.com/arcade-agent/arcade-agent/pull/221) feat(smells): detect delegation, size outliers, fragmentation and unstable dependencies | Author | 2026-12-28 |
-| [Dolibarr/dolibarr](https://github.com/Dolibarr/dolibarr) | [#44900](https://github.com/Dolibarr/dolibarr/pull/44900) CLOSE #44747 Include subcategories in product searches on request | Author | 2026-12-28 |
-| [arcade-agent/arcade-agent](https://github.com/arcade-agent/arcade-agent) | [#220](https://github.com/arcade-agent/arcade-agent/pull/220) feat(smells): detect logical coupling from opt-in Git history | Author | 2026-12-27 |
+| [openclaw/openclaw](https://github.com/openclaw/openclaw) | [#234832](https://github.com/openclaw/openclaw/pull/234832) fix(android): open long chats at the latest message without a jump | Author | 2027-01-01 |
+| [AutomatosAI/automatos-ai](https://github.com/AutomatosAI/automatos-ai) | [#2254](https://github.com/AutomatosAI/automatos-ai/pull/2254) fix(e2e): ignore WebKit cut-off same-origin \_rsc prefetch errors in watchPage | Author | 2027-01-01 |
+| [AutomatosAI/automatos-ai](https://github.com/AutomatosAI/automatos-ai) | [#2258](https://github.com/AutomatosAI/automatos-ai/pull/2258) fix(widgets): query real document schema and fix /categories route order (#1098) | Author | 2027-01-01 |
 
 [View all merged pull requests I authored →](https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aliehaoli+-user%3Aliehaoli&type=pullrequests)
-<!-- Contributions verified: 2026-12 -->
+<!-- Contributions verified: 2027-01 -->
 <!-- merged-prs:end -->
 
 ## Find me around the web
