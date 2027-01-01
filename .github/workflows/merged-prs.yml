@@ -2,7 +2,7 @@ name: Update open source contributions
 
 on:
   schedule:
-    - cron: "23 0 * * *"  # 08:23 in Beijing
+    - cron: "17 2,8,14,20 * * *"  # 10:17, 16:17, 22:17, 04:17 in Beijing
   push:
     branches: [main]
     paths: [".github/workflows/merged-prs.yml"]
@@ -31,9 +31,10 @@ jobs:
           PREVIEW: ${{ inputs.preview }}
         shell: python
         run: |
-          import base64, html, json, os, re
+          import base64, html, json, os, re, time
           from collections import namedtuple
-          from datetime import datetime
+          from datetime import datetime, timedelta
+          from urllib.error import HTTPError, URLError
           from urllib.parse import urlencode
           from urllib.request import Request, urlopen
           from zoneinfo import ZoneInfo
@@ -49,17 +50,36 @@ jobs:
           Contribution = namedtuple("Contribution", "merged repo number title url credit", defaults=[None])
 
           def api(route, data=None, *, method="GET"):
-              headers = {"Accept": "application/vnd.github+json", "User-Agent": "merged-prs-profile"}
-              # Public searches never receive the profile's write token.
-              if route in (path, "graphql"):
-                  headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
+              headers = {
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "User-Agent": "merged-prs-profile",
+              }
               if data is not None:
                   headers["Content-Type"] = "application/json"
               payload = json.dumps(data).encode() if data is not None else None
-              req = Request("https://api.github.com/" + route, headers=headers,
-                            data=payload, method=method)
-              with urlopen(req, timeout=25) as response:
-                  return json.load(response)
+              for attempt in range(3):
+                  req = Request("https://api.github.com/" + route, headers=headers,
+                                data=payload, method=method)
+                  try:
+                      with urlopen(req, timeout=25) as response:
+                          return json.load(response)
+                  except HTTPError as err:
+                      retryable = err.code in (403, 429, 500, 502, 503, 504)
+                      if not retryable or attempt == 2:
+                          raise
+                      retry_after = err.headers.get("Retry-After", "")
+                      wait = int(retry_after) if retry_after.isdigit() else 0
+                      if not wait and err.headers.get("X-RateLimit-Remaining") == "0":
+                          reset = err.headers.get("X-RateLimit-Reset", "")
+                          if reset.isdigit():
+                              wait = max(int(reset) - int(time.time()) + 1, 1)
+                      err.close()
+                      time.sleep(min(max(wait, 2 ** (attempt + 1)), 60))
+                  except URLError:
+                      if attempt == 2:
+                          raise
+                      time.sleep(2 ** (attempt + 1))
 
           def search(kind, text, sort):
               for page in range(1, 11):
@@ -72,14 +92,15 @@ jobs:
                       return
               raise RuntimeError("Search limit reached. Keeping the current README.")
 
-          def candidates():
+          def candidates(since=None):
               # Search text only finds candidates. GitHub resolves the actual trailer identities.
               name = api(f"users/{owner}").get("name")
+              qualifier = f" committer-date:>={since}" if since else ""
               seen = set()
               for term in dict.fromkeys([owner, name]):
                   if not term:
                       continue
-                  text = f'"Co-authored-by" "{term}" is:public -user:{owner}'
+                  text = f'"Co-authored-by" "{term}" is:public -user:{owner}{qualifier}'
                   for item in search("commits", text, "committer-date"):
                       repo = item["repository"]["full_name"]
                       sha = item["sha"]
@@ -88,40 +109,44 @@ jobs:
                       seen.add((repo, sha))
                       yield repo, sha
 
-          def coauthored(repo, sha):
-              org, project = repo.split("/")
+          def coauthored(batch):
+              variables, defs, fields = {}, [], []
+              for i, (repo, sha) in enumerate(batch):
+                  org, project = repo.split("/")
+                  variables[f"o{i}"], variables[f"p{i}"], variables[f"s{i}"] = org, project, sha
+                  defs.append(f"$o{i}: String!, $p{i}: String!, $s{i}: GitObjectID!")
+                  fields.append(
+                      f"c{i}: repository(owner: $o{i}, name: $p{i}) {{"
+                      f" visibility object(oid: $s{i}) {{ ...CommitFields }} }}"
+                  )
               result = api("graphql", {
-                  "variables": {"org": org, "project": project, "sha": sha},
-                  "query": """
-                  query($org: String!, $project: String!, $sha: GitObjectID!) {
-                    repository(owner: $org, name: $project) {
-                      visibility
-                      object(oid: $sha) {
-                        ... on Commit {
-                          url
-                          authors(first: 100) { nodes { user { login } } }
-                          associatedPullRequests(first: 100) {
-                            nodes { url number title mergedAt mergeCommit { oid } }
-                          }
-                        }
-                      }
+                  "variables": variables,
+                  "query": f"query({', '.join(defs)}) {{ {' '.join(fields)} }}" + """
+                  fragment CommitFields on Commit {
+                    url
+                    authors(first: 100) { nodes { user { login } } }
+                    associatedPullRequests(first: 100) {
+                      nodes { url number title mergedAt mergeCommit { oid } }
                     }
-                  }"""
+                  }""",
               }, method="POST")
-              if result.get("errors"):
+              data = result.get("data")
+              errors = [e for e in result.get("errors") or () if e.get("type") not in ("NOT_FOUND", "FORBIDDEN")]
+              if not data or errors:
                   raise RuntimeError("Could not verify co-authors. Keeping the current README.")
-              source = result["data"]["repository"]
-              if source["visibility"] != "PUBLIC":
-                  return
-              commit = source["object"]
-              # The first author is the Git author, followed by the co-authors.
-              credits = commit["authors"]["nodes"][1:]
-              if not any(a["user"] and a["user"]["login"].lower() == owner.lower() for a in credits):
-                  return
-              for pr in commit["associatedPullRequests"]["nodes"]:
-                  if pr["mergedAt"] and pr["url"] == f"https://github.com/{repo}/pull/{pr['number']}":
-                      row = Contribution(pr["mergedAt"], repo, pr["number"], pr["title"], pr["url"], commit["url"])
-                      yield row, (pr["mergeCommit"] or {}).get("oid") == sha
+              for i, (repo, sha) in enumerate(batch):
+                  source = data.get(f"c{i}")
+                  if not source or source["visibility"] != "PUBLIC" or not source["object"]:
+                      continue
+                  commit = source["object"]
+                  # The first author is the Git author, followed by the co-authors.
+                  credits = commit["authors"]["nodes"][1:]
+                  if not any(a["user"] and a["user"]["login"].lower() == owner.lower() for a in credits):
+                      continue
+                  for pr in commit["associatedPullRequests"]["nodes"]:
+                      if pr["mergedAt"] and pr["url"] == f"https://github.com/{repo}/pull/{pr['number']}":
+                          row = Contribution(pr["mergedAt"], repo, pr["number"], pr["title"], pr["url"], commit["url"])
+                          yield sha, row, (pr["mergeCommit"] or {}).get("oid") == sha
 
           def recent():
               rows = {}
@@ -142,15 +167,31 @@ jobs:
                       pr = api(f"repos/{repo}/pulls/{number}")
                   if pr["merged_at"]:
                       rows[url] = Contribution(pr["merged_at"], repo, int(number), item["title"], url)
+              top = sorted(rows.values(), reverse=True)[:limit]
+              since = None
+              if len(top) == limit:
+                  oldest = datetime.fromisoformat(top[-1].merged.replace("Z", "+00:00"))
+                  since = (oldest - timedelta(days=180)).strftime("%Y-%m-%d")
               # A downstream sync can carry the same commit. Prefer its own merge PR, then the earliest merge.
-              by_sha = {}
-              for repo, sha in candidates():
-                  for row, is_merge in coauthored(repo, sha):
+              by_sha, batch = {}, []
+              def flush():
+                  if not batch:
+                      return
+                  for sha, row, is_merge in coauthored(batch):
                       rank = (not is_merge, row.merged, row.url)
                       if sha not in by_sha or rank < by_sha[sha][0]:
                           by_sha[sha] = rank, row
+                  batch.clear()
+              for repo, sha in candidates(since):
+                  if sha in by_sha and not by_sha[sha][0][0]:
+                      continue
+                  batch.append((repo, sha))
+                  if len(batch) == 25:
+                      flush()
+              flush()
               for _, row in by_sha.values():
                   rows.setdefault(row.url, row)
+              print(f"Verified {len(rows)} recent contributions ({len(by_sha)} co-authored).")
               return sorted(rows.values(), reverse=True)[:limit]
 
           rows = recent()
