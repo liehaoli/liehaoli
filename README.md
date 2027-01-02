@@ -13,9 +13,9 @@ The easier AI makes it to contribute to open source, the more human judgment mat
 
 | Project | Pull request | Role | Merged |
 | --- | --- | --- | --- |
+| [stablyai/orca](https://github.com/stablyai/orca) | [#86673](https://github.com/stablyai/orca/pull/86673) fix(orchestration): wait for the brief when reopening a CodeBuddy worker | Author | 2027-01-02 |
 | [openclaw/openclaw](https://github.com/openclaw/openclaw) | [#234832](https://github.com/openclaw/openclaw/pull/234832) fix(android): open long chats at the latest message without a jump | Author | 2027-01-01 |
 | [AutomatosAI/automatos-ai](https://github.com/AutomatosAI/automatos-ai) | [#2254](https://github.com/AutomatosAI/automatos-ai/pull/2254) fix(e2e): ignore WebKit cut-off same-origin \_rsc prefetch errors in watchPage | Author | 2027-01-01 |
-| [AutomatosAI/automatos-ai](https://github.com/AutomatosAI/automatos-ai) | [#2258](https://github.com/AutomatosAI/automatos-ai/pull/2258) fix(widgets): query real document schema and fix /categories route order (#1098) | Author | 2027-01-01 |
 
 [View all merged pull requests I authored →](https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aliehaoli+-user%3Aliehaoli&type=pullrequests)
 <!-- Contributions verified: 2027-01 -->
